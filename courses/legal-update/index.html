@@ -122,6 +122,13 @@ body{font-family:'Montserrat',sans-serif;background:var(--navy);color:var(--whit
 .reg-link{color:var(--ink-blue);font-weight:700;text-decoration:none}
 .reg-link:hover{text-decoration:underline}
 .form-sub-title{font-size:18px;font-weight:700;margin-bottom:16px;color:var(--ink)}
+.session-list{display:flex;flex-direction:column;gap:14px;margin-bottom:18px}
+.session-item{font-size:16px;line-height:1.5;color:var(--ink)}
+.session-item strong{display:block;font-weight:700}
+.session-item span{color:var(--ink-muted)}
+.session-price{font-size:16px;font-weight:700;color:var(--ink);margin-bottom:6px}
+a.reg-cta{display:flex;align-items:center;justify-content:center;text-decoration:none;margin-bottom:30px}
+.interest-later{padding-top:22px;border-top:1px solid #dfe3ea}
 .form-group{margin-bottom:16px}
 .form-label{display:block;font-size:15px;font-weight:600;color:var(--ink);margin-bottom:8px;letter-spacing:0;text-transform:none}
 .form-input{width:100%;background:#eef1f5;border:1.5px solid transparent;border-radius:12px;padding:14px 16px;font:500 16px 'Montserrat',sans-serif;color:var(--ink);outline:none;transition:background .15s,border-color .15s,box-shadow .15s}
@@ -219,7 +226,7 @@ body{font-family:'Montserrat',sans-serif;background:var(--navy);color:var(--whit
   <p class="course-tagline">Necessary Knowledge &middot; 2026&ndash;2027 Edition</p>
   <p class="course-desc">The two TREC-required Legal Update classes that every Texas license holder must complete each renewal cycle: rebuilt for the 2026&ndash;2027 curriculum. New legislative changes, updated contract forms, fair housing trends, AI in real estate, and the rules TREC is enforcing right now. Attend in person at our Fort Worth office or join via Zoom.</p>
   <div class="hero-actions">
-    <a class="btn-primary" href="#register">Join the Interest List &rarr;</a>
+    <a class="btn-primary" id="heroCta" href="#register">Join the Interest List &rarr;</a>
     <a class="btn-secondary" href="/#catalog">Browse All Courses</a>
   </div>
 </div>
@@ -294,10 +301,11 @@ body{font-family:'Montserrat',sans-serif;background:var(--navy);color:var(--whit
 
 <div class="register-section" id="register">
   <div class="reg-inner">
-    <div class="reg-badge interest">Interest List</div>
-    <h2 class="reg-title">Be First to Know</h2>
-    <p class="reg-desc">The next Legal Update I &amp; II sessions are not on the calendar yet. Drop your info and we'll email you the dates, the format, and the registration link as soon as they're set.</p>
-    <h3 class="form-sub-title">Join the Interest List</h3>
+    <div class="reg-badge interest" id="regBadge">Interest List</div>
+    <h2 class="reg-title" id="regTitle">Be First to Know</h2>
+    <p class="reg-desc" id="regDesc">The next Legal Update I &amp; II sessions are not on the calendar yet. Drop your info and we'll email you the dates, the format, and the registration link as soon as they're set.</p>
+    <div id="nextSessions" hidden></div>
+    <h3 class="form-sub-title" id="formSubTitle">Join the Interest List</h3>
     <div id="formSuccess" class="form-success">
           <div class="success-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></div>
           <p class="success-title">You're on the list.</p>
@@ -336,6 +344,52 @@ body{font-family:'Montserrat',sans-serif;background:var(--navy);color:var(--whit
 </footer>
 
 <script>
+// When Legal Update classes are on the calendar, the page says so: the hero
+// button and the register sheet point at the next session, and the interest
+// list stays below for anyone who cannot make those dates. Same query as
+// /legal-update (next-class.php): published, listed, not ended, by TREC
+// course number. Nothing scheduled or Supabase unreachable: interest list only.
+(function(){
+  var SUPABASE_URL = 'https://etopfohypgfmedxqigcg.supabase.co';
+  var ANON = 'sb_publishable_kVjO_2KdU92WMKMOX-lqJw_u80F-UzP';
+  function esc(v){ var d = document.createElement('div'); d.textContent = v == null ? '' : String(v); return d.innerHTML; }
+  var now = encodeURIComponent(new Date().toISOString());
+  var url = SUPABASE_URL + '/rest/v1/classes?course_numbers=ov.' + encodeURIComponent('{10279-RENE,10280-RENE}') +
+    '&published=eq.true&unlisted=eq.false&is_private=eq.false&or=(end_at.gte.' + now + ',and(end_at.is.null,start_at.gte.' + now + '))' +
+    '&order=start_at.asc&limit=2&select=slug,title,date_display,time_display,format,price_label,price_sub';
+  fetch(url, { headers: { apikey: ANON, Authorization: 'Bearer ' + ANON } })
+    .then(function(r){ return r.json(); })
+    .then(function(rows){
+      if (!Array.isArray(rows) || !rows.length) return;
+      var first = rows[0];
+      var href = '/c/' + encodeURIComponent(first.slug) + window.location.search;
+      var hero = document.getElementById('heroCta');
+      hero.href = href;
+      hero.innerHTML = 'Register Now &rarr;';
+      var badge = document.getElementById('regBadge');
+      badge.className = 'reg-badge open';
+      badge.textContent = 'Registration Open';
+      document.getElementById('regTitle').textContent = rows.length > 1 ? 'Next Sessions' : 'Next Session';
+      var hybrid = rows.some(function(r){ return r.format === 'hybrid'; });
+      var zoomOnly = rows.every(function(r){ return r.format === 'zoom'; });
+      document.getElementById('regDesc').textContent = zoomOnly ? 'Live on Zoom.' : hybrid ? 'In person at our Fort Worth office or live on Zoom. Pick both classes or just one when you register.' : 'Pick both classes or just one when you register.';
+      var price = first.price_label ? esc(first.price_label) + (rows.length > 1 ? ' per class' : '') : '';
+      if (price && /^or both/i.test(first.price_sub || '')) price += ', ' + esc(first.price_sub);
+      var list = rows.map(function(r){
+        return '<div class="session-item"><strong>' + esc(r.title) + '</strong><span>' + esc(r.date_display || 'Date to be announced') +
+          (r.time_display ? ' &middot; ' + esc(r.time_display) + ' CT' : '') + '</span></div>';
+      }).join('');
+      var box = document.getElementById('nextSessions');
+      box.innerHTML = '<div class="session-list">' + list + '</div>' + (price ? '<p class="session-price">' + price + '</p>' : '') +
+        '<a class="form-submit reg-cta" href="' + esc(href) + '">Register &rarr;</a>';
+      box.hidden = false;
+      var sub = document.getElementById('formSubTitle');
+      sub.textContent = 'Can\'t make these dates? Join the interest list for the next ones.';
+      sub.className = 'form-sub-title interest-later';
+    })
+    .catch(function(){ /* interest list stays as is */ });
+})();
+
 // Interest list sign-up. Posts to the n8n "CNAT Course Interest Registration"
 // workflow; the success note sits outside the form so it can show once the
 // form hides, and a failed send says so instead of failing silently.

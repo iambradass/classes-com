@@ -372,6 +372,45 @@
             }).catch(function(){ showNotFound(); });
         }
 
+        // A class is over once its end time passes (its start time when no end
+        // is set), the same rule the registration service uses. Classes with
+        // no date at all never end.
+        function hasEnded(c){
+            var last = c.end_at || c.start_at;
+            if (!last) return false;
+            var t = Date.parse(last);
+            return isFinite(t) && t < Date.now();
+        }
+
+        // An old link to a class that already took place (an October email, a
+        // printed QR code) opens the next session of the same course instead,
+        // keeping ?ref=. No next session: say the class has passed.
+        function forwardToNextSession(c){
+            var nowIso = new Date().toISOString();
+            var nums = (c.course_numbers || []).filter(function(x){ return /^[A-Za-z0-9-]+$/.test(x); });
+            var match = nums.length
+                ? 'course_numbers=ov.' + encodeURIComponent('{' + nums.join(',') + '}')
+                : 'title=eq.' + encodeURIComponent(c.title || '');
+            fetch(SUPABASE_URL + '/rest/v1/classes?' + match + '&published=eq.true&unlisted=eq.false&is_private=eq.false&id=neq.' + encodeURIComponent(c.id) +
+                  '&or=(end_at.gte.' + encodeURIComponent(nowIso) + ',and(end_at.is.null,start_at.gte.' + encodeURIComponent(nowIso) + '))&order=start_at.asc&limit=1&select=slug', {
+                headers: {'apikey': ANON, 'Authorization': 'Bearer ' + ANON}
+            }).then(function(r){ return r.json(); }).then(function(rows){
+                if (Array.isArray(rows) && rows.length && rows[0].slug && rows[0].slug !== slug) {
+                    var sp = new URLSearchParams(window.location.search); sp.delete('slug');
+                    var qs = sp.toString();
+                    window.location.replace('/c/' + encodeURIComponent(rows[0].slug) + (qs ? '?' + qs : '') + window.location.hash);
+                    return;
+                }
+                showEnded(c);
+            }).catch(function(){ showEnded(c); });
+        }
+        function showEnded(c){
+            var el = document.getElementById('notfound');
+            el.innerHTML = esc(c.title || 'This class') + (c.date_display ? ' was on ' + esc(c.date_display) : ' already took place') +
+                '. <a href="/">See all upcoming classes &rarr;</a>';
+            showNotFound();
+        }
+
         function renderSponsors(c){
             var entries = sponsorEntries(c.sponsors);
             if (!entries.length) return;
@@ -753,17 +792,23 @@
                 document.getElementById('regForm').addEventListener('submit', submitReg);
             });
         }
-        fetch(SUPABASE_URL + '/rest/v1/classes?slug=eq.' + encodeURIComponent(slug) + '&published=eq.true&select=id,slug,title,tagline,description,start_at,date_display,time_display,location,format,ce_hours,course_numbers,credit_available,is_paid,price_cents,price_label,price_sub,stripe_payment_link,ghl_session,allow_free_attendance,bundle_with,bundle_price_cents,bundle_stripe_payment_link,bundle_label,registration_fields,host_payment_url,host_payment_label,sponsors,series_id,series_name,series_part', {
+        fetch(SUPABASE_URL + '/rest/v1/classes?slug=eq.' + encodeURIComponent(slug) + '&published=eq.true&select=id,slug,title,tagline,description,start_at,end_at,date_display,time_display,location,format,ce_hours,course_numbers,credit_available,is_paid,price_cents,price_label,price_sub,stripe_payment_link,ghl_session,allow_free_attendance,bundle_with,bundle_price_cents,bundle_stripe_payment_link,bundle_label,registration_fields,host_payment_url,host_payment_label,sponsors,series_id,series_name,series_part', {
             headers: {'apikey': ANON, 'Authorization': 'Bearer ' + ANON}
         }).then(function(r){ return r.json(); }).then(function(rows){
             if (!rows || !rows.length) { forwardOrNotFound(); return; }
             cls = rows[0];
+            if (hasEnded(cls)) { forwardToNextSession(cls); return; }
             // Bundle-eligible credit-only class: load the partner for the combined option.
             if (cls.allow_free_attendance === false && cls.bundle_with && cls.bundle_stripe_payment_link) {
-                fetch(SUPABASE_URL + '/rest/v1/classes?id=eq.' + encodeURIComponent(cls.bundle_with) + '&published=eq.true&select=slug,title,start_at,date_display,time_display,ce_hours,course_numbers,stripe_payment_link,ghl_session,price_cents,price_label', {
+                fetch(SUPABASE_URL + '/rest/v1/classes?id=eq.' + encodeURIComponent(cls.bundle_with) + '&published=eq.true&select=slug,title,start_at,end_at,date_display,time_display,ce_hours,course_numbers,stripe_payment_link,ghl_session,price_cents,price_label', {
                     headers: {'apikey': ANON, 'Authorization': 'Bearer ' + ANON}
                 }).then(function(r){ return r.json(); }).then(function(prows){
                     partner = (prows && prows.length) ? prows[0] : null;
+                    // Part I already happened: sell this class alone, no "Both".
+                    if (partner && hasEnded(partner)) {
+                        partner = null;
+                        if (/^or both/i.test(cls.price_sub || '')) cls.price_sub = '';
+                    }
                     ready();
                 }).catch(function(){ partner = null; ready(); });
             } else { ready(); }

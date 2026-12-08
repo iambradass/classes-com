@@ -3,11 +3,10 @@
   RewriteEngine On
   RewriteBase /
 
-  # Short share links. 302 on purpose: repoint to a future cycle's classes
-  # without browsers caching the redirect forever. Query strings (?ref=...)
-  # carry through automatically.
-  RewriteRule ^legal-update/?$ /c/legal-update-i-ii [R=302,L,NE]
-  RewriteRule ^legal-updates/?$ /c/legal-update-i-ii [R=302,L,NE]
+  # Short share links that always open the next class of a course.
+  # next-class.php looks up the next scheduled session and 302s there, so the
+  # link never needs repointing per cycle. QSA keeps ?ref=... on the link.
+  RewriteRule ^legal-updates?/?$ /next-class.php?course=legal-update [QSA,L]
 
   RewriteCond %{REQUEST_FILENAME} !-f
   RewriteCond %{REQUEST_FILENAME} !-d
