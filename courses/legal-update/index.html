@@ -224,7 +224,7 @@ a.reg-cta{display:flex;align-items:center;justify-content:center;text-decoration
   </div>
   <h1 class="course-title">Legal Update I &amp; II</h1>
   <p class="course-tagline">Necessary Knowledge &middot; 2026&ndash;2027 Edition</p>
-  <p class="course-desc">The two TREC-required Legal Update classes that every Texas license holder must complete each renewal cycle: rebuilt for the 2026&ndash;2027 curriculum. New legislative changes, updated contract forms, fair housing trends, AI in real estate, and the rules TREC is enforcing right now. Attend in person at our Fort Worth office or join via Zoom.</p>
+  <p class="course-desc">The two TREC-required Legal Update classes that every Texas license holder must complete each renewal cycle: rebuilt for the 2026&ndash;2027 curriculum. New legislative changes, updated contract forms, fair housing trends, AI in real estate, and the rules TREC is enforcing right now. <span id="formatLine">Attend in person at our Fort Worth office or join via Zoom.</span></p>
   <div class="hero-actions">
     <a class="btn-primary" id="heroCta" href="#register">Join the Interest List &rarr;</a>
     <a class="btn-secondary" href="/#catalog">Browse All Courses</a>
@@ -234,7 +234,7 @@ a.reg-cta{display:flex;align-items:center;justify-content:center;text-decoration
 <div class="details-strip">
   <div class="details-inner">
     <div class="detail-item"><span class="detail-label">CE Hours</span><span class="detail-val">4 + 4 (8 total)</span></div>
-    <div class="detail-item"><span class="detail-label">Format</span><span class="detail-val">In-Person &amp; Zoom</span></div>
+    <div class="detail-item"><span class="detail-label">Format</span><span class="detail-val" id="formatVal">In-Person &amp; Zoom</span></div>
     <div class="detail-item"><span class="detail-label">Duration</span><span class="detail-val">4 Hrs per Class</span></div>
     <div class="detail-item"><span class="detail-label">Level</span><span class="detail-val">All Texas Agents</span></div>
   </div>
@@ -372,7 +372,11 @@ a.reg-cta{display:flex;align-items:center;justify-content:center;text-decoration
       document.getElementById('regTitle').textContent = rows.length > 1 ? 'Next Sessions' : 'Next Session';
       var hybrid = rows.some(function(r){ return r.format === 'hybrid'; });
       var zoomOnly = rows.every(function(r){ return r.format === 'zoom'; });
-      document.getElementById('regDesc').textContent = zoomOnly ? 'Live on Zoom.' : hybrid ? 'In person at our Fort Worth office or live on Zoom. Pick both classes or just one when you register.' : 'Pick both classes or just one when you register.';
+      if (zoomOnly) {
+        document.getElementById('formatVal').textContent = 'Live on Zoom';
+        document.getElementById('formatLine').textContent = (rows.length > 1 ? 'The next sessions are' : 'The next session is') + ' live on Zoom.';
+      }
+      document.getElementById('regDesc').textContent = zoomOnly ? 'Live on Zoom. Pick both classes or just one when you register.' : hybrid ? 'In person at our Fort Worth office or live on Zoom. Pick both classes or just one when you register.' : 'Pick both classes or just one when you register.';
       var price = first.price_label ? esc(first.price_label) + (rows.length > 1 ? ' per class' : '') : '';
       if (price && /^or both/i.test(first.price_sub || '')) price += ', ' + esc(first.price_sub);
       var list = rows.map(function(r){
